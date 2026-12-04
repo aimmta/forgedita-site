@@ -34,3 +34,11 @@ Seven articles in `content/blog/` are published as HTML in `blog/`. The remainin
 6. Check navigation, metadata, and responsive layout before deployment.
 
 The site is intentionally dependency-free and can be hosted directly with GitHub Pages.
+
+## Contextual videos
+
+Seven pages include a relevant ForgeDITA YouTube video within their explanation: Home, Architecture (semantic registry), Oxygen workflows, dependency graph, publishing drift, content portability, and immutable toolchain bundles. Each placement includes an introduction, duration, takeaway and direct YouTube link. Video explanations supplement rather than replace the status and conformance boundaries.
+
+`assets/contextual-video.css` and `assets/contextual-video.js` provide the shared player facade. Official poster images and the attributed Lucide play icon are stored in `assets/videos/`. YouTube is contacted only after the visitor selects a video; the privacy-enhanced iframe disables autoplay and requests captions. Text and the direct link remain usable without JavaScript.
+
+When changing a placement, keep the video ID, title, duration, poster and fallback URL consistent. Check the new section at 320, 390, 768 and 1366 pixels, including keyboard activation, visible focus and the no-JavaScript link. Preserve the player's minimum 200-by-200-pixel viewport. Caption availability or accuracy and actual playback need separate verification; a successful facade check does not prove either.
