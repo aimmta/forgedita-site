@@ -35,6 +35,14 @@ Nine articles in `content/blog/` are published as HTML in `blog/`. The remaining
 
 The site is intentionally dependency-free and can be hosted directly with GitHub Pages.
 
+## Beta application
+
+`beta.html` is the dedicated beta application page. All beta-request calls to action point to it, with relative paths appropriate to each page. It collects contact details, evaluation goals, DITA background, team/timing preferences and setup needs. Additional content/publishing details are optional; no content uploads or credentials are collected.
+
+The static page uses `assets/beta-signup.css`, `assets/beta-signup.js` and `assets/beta-config.js`. Server-side schema, private GitHub storage, owner email delivery, tests and infrastructure are in `services/beta-intake/`. The public config contains only the HTTPS endpoint and an enabled flag, never credentials. Submission must stay disabled until private storage and mail delivery have passed an actual end-to-end verification. Existing beta links must not be published pointing to an unfinished service.
+
+The beta page deliberately omits production analytics and keeps entered applicant details out of local/session storage. Account approval, Cognito invitation, permissions and evaluation assignment remain manual steps; form interests do not grant access. See the intake service README for credential setup, deployment, privacy handling, delivery retries and rollback boundaries.
+
 ## Contextual videos
 
 Seven pages include a relevant ForgeDITA YouTube video within their explanation: Home, Architecture (semantic registry), Oxygen workflows, dependency graph, publishing drift, content portability, and immutable toolchain bundles. Each placement includes an introduction, duration, takeaway and direct YouTube link. Video explanations supplement rather than replace the status and conformance boundaries.

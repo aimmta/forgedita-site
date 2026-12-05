@@ -1,0 +1,81 @@
+.beta-page { background: #f8fafc; }
+.beta-page .nav-cta { background: #b65a2a; }
+.beta-page .nav-cta:hover { background: #924522; }
+.skip-link { position: absolute; left: 12px; top: -80px; z-index: 10; padding: 12px 18px; background: white; color: #111827; }
+.skip-link:focus { top: 10px; }
+.beta-shell { padding-top: 54px; padding-bottom: 84px; }
+.beta-intro { max-width: 850px; padding-bottom: 36px; border-bottom: 1px solid #cbd5e1; }
+.beta-page .eyebrow { color: #924522; font-size: .875rem; letter-spacing: 0; }
+.beta-intro h1 { font-size: 2.75rem; line-height: 1.15; margin-bottom: 16px; }
+.beta-deck { font-size: 1.25rem; color: #334155; margin-bottom: 12px; }
+.beta-intro > p:last-child { max-width: 760px; margin-bottom: 0; color: #334155; }
+.beta-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: 64px; padding-top: 36px; }
+.beta-context h2, .beta-form-heading h2, .beta-success h2 { font-size: 1.5rem; }
+.beta-context { color: #334155; }
+.beta-next { padding-left: 22px; margin: 24px 0; }
+.beta-next li { padding-left: 8px; margin-bottom: 24px; }
+.beta-next strong { color: #111827; }
+.beta-next p { margin: 6px 0 0; font-size: .9375rem; }
+.beta-boundary { border-top: 2px solid #d9773a; padding-top: 20px; font-size: .9375rem; }
+.beta-contact { margin-top: 32px; }
+.beta-contact a, .beta-confirm a, .beta-notice a { color: #2563eb; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.beta-form-heading p, .field-hint { color: #475569; font-size: .875rem; }
+.beta-form-heading { margin-bottom: 28px; }
+.beta-form-heading h2 { margin-bottom: 6px; }
+.beta-page fieldset { border: 0; border-top: 1px solid #cbd5e1; min-width: 0; margin: 0 0 32px; padding: 20px 0 0; }
+.beta-page legend { padding: 0 12px 0 0; color: #111827; font-size: 1.125rem; font-weight: 700; }
+.beta-fields, .checkbox-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.beta-field { min-width: 0; margin-bottom: 22px; }
+.beta-field > label { display: block; color: #111827; font-weight: 650; margin-bottom: 7px; }
+.beta-page label span, .beta-page legend span, .beta-details summary span { font-weight: 400; color: #475569; }
+.beta-page input:not([type=checkbox]), .beta-page select, .beta-page textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid #64748b; border-radius: 4px; background: white; color: #111827; font: inherit; }
+.beta-page textarea { resize: vertical; line-height: 1.6; }
+.beta-page select { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23334155' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 12px center; background-repeat: no-repeat; }
+.beta-page input:focus-visible, .beta-page select:focus-visible, .beta-page textarea:focus-visible, .beta-details summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.beta-page input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; margin: 3px 0 0; accent-color: #924522; }
+.field-hint { margin: 6px 0 0; line-height: 1.5; }
+.beta-page .beta-options { border-top: 0; margin-bottom: 24px; padding-top: 0; }
+.beta-options legend { font-size: 1rem; font-weight: 650; margin-bottom: 7px; }
+.checkbox-grid label, .check-label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; min-height: 44px; color: #111827; }
+.checkbox-grid { margin-top: 8px; }
+.conditional-fields { margin: 2px 0 24px; padding: 22px 0 0 20px; border-left: 3px solid #d9773a; }
+.conditional-fields h3 { margin-bottom: 20px; }
+.beta-details { border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; margin-bottom: 32px; }
+.beta-details summary { padding: 18px 8px 18px 0; cursor: pointer; color: #111827; font-weight: 700; min-height: 48px; }
+.details-body { padding: 8px 0 0; }
+.beta-confirm { border-top: 1px solid #cbd5e1; padding-top: 24px; }
+.beta-confirm > p:first-child { font-size: .875rem; color: #475569; }
+.beta-confirm .check-label span { color: #111827; }
+.beta-page .button.primary { margin-top: 22px; color: white; background: #b65a2a; border-color: #b65a2a; font: inherit; font-weight: 700; cursor: pointer; }
+.beta-page .button.primary:hover { background: #924522; border-color: #924522; }
+.beta-page .button.primary:disabled { color: #475569; background: #e2e8f0; border-color: #94a3b8; cursor: not-allowed; }
+.submission-status { margin: 14px 0 0; color: #334155; }
+.beta-honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.beta-notice, .beta-errors { padding: 20px; margin-bottom: 24px; background: #fff7ed; border-left: 4px solid #b65a2a; }
+.beta-errors { background: #fef2f2; border-color: #b91c1c; }
+.beta-errors h3 { font-size: 1.125rem; }
+.beta-errors ul { margin: 12px 0 0; padding-left: 22px; }
+.beta-errors a { color: #991b1b; text-decoration: underline; }
+.field-error { color: #991b1b; font-size: .875rem; margin: 7px 0 0; }
+.beta-page [aria-invalid=true] { border-color: #b91c1c; }
+.beta-success { border-top: 3px solid #15803d; padding-top: 24px; }
+.beta-success h2 { line-height: 1.3; }
+.beta-success strong { overflow-wrap: anywhere; }
+.beta-page [hidden] { display: none !important; }
+@media (max-width: 900px) {
+  .beta-layout { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .beta-context { border-top: 1px solid #cbd5e1; padding-top: 24px; }
+  .beta-next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .beta-next li { margin-bottom: 0; }
+  .beta-contact { margin-top: 20px; }
+}
+@media (max-width: 640px) {
+  .beta-page nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .beta-shell { padding-top: 36px; padding-bottom: 60px; }
+  .beta-intro h1 { font-size: 2rem; }
+  .beta-fields, .checkbox-grid, .beta-next { grid-template-columns: minmax(0, 1fr); }
+  .beta-next { gap: 20px; }
+  .beta-layout { padding-top: 28px; }
+  .conditional-fields { padding-left: 14px; }
+  .beta-errors, .beta-notice { padding: 16px; }
+}

@@ -1,0 +1,863 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Isolated ForgeDITA public beta intake: private GitHub records, owner-only SES alerts, durable notification outbox, API throttling and WAF. No product authentication or evaluation resources are modified.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "GitHubSecretArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:secretsmanager:us-east-2:[0-9]{12}:secret:(forgedita/beta-applications/github|forgedita-beta-applications-token)-[A-Za-z0-9]+",
+      "Description": "Existing Secrets Manager entry containing a fine-grained repository-only token."
+    },
+    "CodeKey": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^code/[a-f0-9]{64}\\.zip$",
+      "Description": "Immutable uploaded package key. Empty creates only the private artifact bucket."
+    }
+  },
+  "Conditions": {
+    "HasCode": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CodeKey"
+            },
+            ""
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "Artifacts": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced"
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private immutable Lambda build packages only; no applicant data.",
+          "must": [
+            "Retain packages for rollback.",
+            "Never enable public access."
+          ]
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "ArtifactsPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "Artifacts"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "Artifacts",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${Artifacts.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Require HTTPS for artifact storage.",
+          "must": [
+            "Do not weaken transport security."
+          ]
+        }
+      }
+    },
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "HasCode",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-handler"
+        },
+        "RetentionInDays": 14
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Operational events contain request references only.",
+          "must": [
+            "Never log bodies, contact fields or credentials."
+          ]
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "DeadLetters": {
+      "Type": "AWS::SQS::Queue",
+      "Condition": "HasCode",
+      "Properties": {
+        "SqsManagedSseEnabled": true,
+        "MessageRetentionPeriod": 1209600
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Retain failed asynchronous invocation references.",
+          "must": [
+            "No contact details in invocation payloads."
+          ]
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "FunctionRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "HasCode",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "intake-only",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-handler:*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Ref": "GitHubSecretArn"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/aimmta@forgedita.com"
+                  },
+                  "Condition": {
+                    "ForAllValues:StringEquals": {
+                      "ses:Recipients": [
+                        "aimmta@forgedita.com"
+                      ]
+                    },
+                    "Null": {
+                      "ses:Recipients": "false"
+                    },
+                    "StringEquals": {
+                      "ses:FromAddress": "aimmta@forgedita.com"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "lambda:InvokeFunction",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-handler"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "sqs:SendMessage",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "DeadLetters",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Least-privilege role for intake and owner alerts only.",
+          "must": [
+            "Never grant product access.",
+            "Do not broaden repository credential scope or mail recipients."
+          ]
+        }
+      }
+    },
+    "Function": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "HasCode",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-handler"
+        },
+        "Runtime": "nodejs24.x",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "FunctionRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "Artifacts"
+          },
+          "S3Key": {
+            "Ref": "CodeKey"
+          }
+        },
+        "MemorySize": 256,
+        "Timeout": 120,
+        "ReservedConcurrentExecutions": 1,
+        "DeadLetterConfig": {
+          "TargetArn": {
+            "Fn::GetAtt": [
+              "DeadLetters",
+              "Arn"
+            ]
+          }
+        },
+        "Environment": {
+          "Variables": {
+            "GITHUB_SECRET_ARN": {
+              "Ref": "GitHubSecretArn"
+            },
+            "GITHUB_REPOSITORY": "aimmta/forgedita-beta-applications",
+            "ALERT_EMAIL": "aimmta@forgedita.com",
+            "RETRY_RULE_ARN": {
+              "Fn::Sub": "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${AWS::StackName}-schedules/retry-pending-alerts"
+            }
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Public validation/storage and serialized background alert worker.",
+          "must": [
+            "A private GitHub application and pending alert must be committed before receipt.",
+            "No applicant email is sent.",
+            "Retried alerts are at-least-once, not exactly-once."
+          ]
+        }
+      },
+      "DependsOn": [
+        "Logs"
+      ]
+    },
+    "AsyncPolicy": {
+      "Type": "AWS::Lambda::EventInvokeConfig",
+      "Condition": "HasCode",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "Function"
+        },
+        "Qualifier": "$LATEST",
+        "MaximumEventAgeInSeconds": 21600,
+        "MaximumRetryAttempts": 2
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Bound asynchronous retries; GitHub outbox survives invocation failure.",
+          "must": [
+            "Preserve pending notifications for reconciliation."
+          ]
+        }
+      }
+    },
+    "Schedules": {
+      "Type": "AWS::Scheduler::ScheduleGroup",
+      "Condition": "HasCode",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-schedules"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Isolate the intake alert reconciliation schedule.",
+          "must": [
+            "Do not add product workflow schedules."
+          ]
+        }
+      }
+    },
+    "SchedulerRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "HasCode",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/${AWS::StackName}-schedules"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "invoke-intake-only",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "lambda:InvokeFunction",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-handler"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Permit only this schedule group to invoke the intake worker.",
+          "must": [
+            "Keep SourceAccount and schedule-group SourceArn checks."
+          ]
+        }
+      }
+    },
+    "RetrySchedule": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Condition": "HasCode",
+      "Properties": {
+        "GroupName": {
+          "Ref": "Schedules"
+        },
+        "Name": "retry-pending-alerts",
+        "ScheduleExpression": "rate(15 minutes)",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "State": "ENABLED",
+        "Target": {
+          "Arn": {
+            "Fn::GetAtt": [
+              "Function",
+              "Arn"
+            ]
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "SchedulerRole",
+              "Arn"
+            ]
+          },
+          "Input": {
+            "Fn::Sub": "{\"source\":\"aws.events\",\"resources\":[\"arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${AWS::StackName}-schedules/retry-pending-alerts\"]}"
+          },
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 3600,
+            "MaximumRetryAttempts": 2
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Retry at most five durable pending notifications per pass.",
+          "must": [
+            "No polling of product state.",
+            "Never include applicant fields in scheduler input."
+          ]
+        }
+      }
+    },
+    "Api": {
+      "Type": "AWS::ApiGateway::RestApi",
+      "Condition": "HasCode",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-api"
+        },
+        "EndpointConfiguration": {
+          "Types": [
+            "REGIONAL"
+          ]
+        },
+        "DisableExecuteApiEndpoint": false
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "A deliberately public form endpoint, separate from the authenticated product.",
+          "must": [
+            "Use WAF and stage throttles.",
+            "No API key or credential may appear in the form."
+          ]
+        }
+      }
+    },
+    "ApplicationResource": {
+      "Type": "AWS::ApiGateway::Resource",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "ParentId": {
+          "Fn::GetAtt": [
+            "Api",
+            "RootResourceId"
+          ]
+        },
+        "PathPart": "beta-applications"
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only one public submission resource.",
+          "must": [
+            "Do not expose stored records through this API."
+          ]
+        }
+      }
+    },
+    "POSTMethod": {
+      "Type": "AWS::ApiGateway::Method",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "ResourceId": {
+          "Ref": "ApplicationResource"
+        },
+        "HttpMethod": "POST",
+        "AuthorizationType": "NONE",
+        "ApiKeyRequired": false,
+        "Integration": {
+          "Type": "AWS_PROXY",
+          "IntegrationHttpMethod": "POST",
+          "TimeoutInMillis": 29000,
+          "Uri": {
+            "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Function.Arn}/invocations"
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Accept public applications and browser preflight only.",
+          "must": [
+            "POST validates schema, origin and consent server-side.",
+            "No GET of application data."
+          ]
+        }
+      }
+    },
+    "OPTIONSMethod": {
+      "Type": "AWS::ApiGateway::Method",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "ResourceId": {
+          "Ref": "ApplicationResource"
+        },
+        "HttpMethod": "OPTIONS",
+        "AuthorizationType": "NONE",
+        "ApiKeyRequired": false,
+        "Integration": {
+          "Type": "AWS_PROXY",
+          "IntegrationHttpMethod": "POST",
+          "TimeoutInMillis": 29000,
+          "Uri": {
+            "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Function.Arn}/invocations"
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Accept public applications and browser preflight only.",
+          "must": [
+            "POST validates schema, origin and consent server-side.",
+            "No GET of application data."
+          ]
+        }
+      }
+    },
+    "ApiInvokePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Condition": "HasCode",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "Function"
+        },
+        "Action": "lambda:InvokeFunction",
+        "Principal": "apigateway.amazonaws.com",
+        "SourceAccount": {
+          "Ref": "AWS::AccountId"
+        },
+        "SourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/prod/*/beta-applications"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Restrict API invocation to this stage/resource.",
+          "must": [
+            "No wildcard API IDs or cross-account invocation."
+          ]
+        }
+      }
+    },
+    "Deployment": {
+      "Type": "AWS::ApiGateway::Deployment",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Deploy the two public methods.",
+          "must": [
+            "Keep API changes isolated."
+          ]
+        }
+      },
+      "DependsOn": [
+        "POSTMethod",
+        "OPTIONSMethod"
+      ]
+    },
+    "Stage": {
+      "Type": "AWS::ApiGateway::Stage",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "DeploymentId": {
+          "Ref": "Deployment"
+        },
+        "StageName": "prod",
+        "MethodSettings": [
+          {
+            "ResourcePath": "/*",
+            "HttpMethod": "*",
+            "ThrottlingBurstLimit": 4,
+            "ThrottlingRateLimit": 2,
+            "DataTraceEnabled": false,
+            "MetricsEnabled": true
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Throttle requests and avoid body logging.",
+          "must": [
+            "Do not alter account-wide API logging settings.",
+            "No data tracing."
+          ]
+        }
+      }
+    },
+    "DEFAULT4XXResponse": {
+      "Type": "AWS::ApiGateway::GatewayResponse",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "ResponseType": "DEFAULT_4XX",
+        "ResponseParameters": {
+          "gatewayresponse.header.Access-Control-Allow-Origin": "'https://www.forgedita.com'",
+          "gatewayresponse.header.Content-Type": "'application/json'"
+        },
+        "ResponseTemplates": {
+          "application/json": "{\"error\":\"request-not-accepted\"}"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Readable non-sensitive API errors.",
+          "must": [
+            "Never echo request data."
+          ]
+        }
+      }
+    },
+    "DEFAULT5XXResponse": {
+      "Type": "AWS::ApiGateway::GatewayResponse",
+      "Condition": "HasCode",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "Api"
+        },
+        "ResponseType": "DEFAULT_5XX",
+        "ResponseParameters": {
+          "gatewayresponse.header.Access-Control-Allow-Origin": "'https://www.forgedita.com'",
+          "gatewayresponse.header.Content-Type": "'application/json'"
+        },
+        "ResponseTemplates": {
+          "application/json": "{\"error\":\"request-not-accepted\"}"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Readable non-sensitive API errors.",
+          "must": [
+            "Never echo request data."
+          ]
+        }
+      }
+    },
+    "Firewall": {
+      "Type": "AWS::WAFv2::WebACL",
+      "Condition": "HasCode",
+      "Properties": {
+        "Scope": "REGIONAL",
+        "DefaultAction": {
+          "Allow": {}
+        },
+        "VisibilityConfig": {
+          "CloudWatchMetricsEnabled": true,
+          "SampledRequestsEnabled": false,
+          "MetricName": "BetaIntake"
+        },
+        "Rules": [
+          {
+            "Name": "request-size",
+            "Priority": 0,
+            "Action": {
+              "Block": {}
+            },
+            "Statement": {
+              "SizeConstraintStatement": {
+                "FieldToMatch": {
+                  "Body": {
+                    "OversizeHandling": "MATCH"
+                  }
+                },
+                "ComparisonOperator": "GT",
+                "Size": 16384,
+                "TextTransformations": [
+                  {
+                    "Priority": 0,
+                    "Type": "NONE"
+                  }
+                ]
+              }
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "SampledRequestsEnabled": false,
+              "MetricName": "BetaIntakeBodyLimit"
+            }
+          },
+          {
+            "Name": "per-ip-rate",
+            "Priority": 1,
+            "Action": {
+              "Block": {
+                "CustomResponse": {
+                  "ResponseCode": 429
+                }
+              }
+            },
+            "Statement": {
+              "RateBasedStatement": {
+                "AggregateKeyType": "IP",
+                "EvaluationWindowSec": 300,
+                "Limit": 20
+              }
+            },
+            "VisibilityConfig": {
+              "CloudWatchMetricsEnabled": true,
+              "SampledRequestsEnabled": false,
+              "MetricName": "BetaIntakeRate"
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Rate and size protection for the anonymous form.",
+          "must": [
+            "Disable sampled request bodies.",
+            "CORS is not an abuse-prevention mechanism."
+          ]
+        }
+      }
+    },
+    "FirewallAssociation": {
+      "Type": "AWS::WAFv2::WebACLAssociation",
+      "Condition": "HasCode",
+      "Properties": {
+        "ResourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/restapis/${Api}/stages/prod"
+        },
+        "WebACLArn": {
+          "Fn::GetAtt": [
+            "Firewall",
+            "Arn"
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Apply WAF to this API stage only.",
+          "must": [
+            "Do not modify product or website firewall associations."
+          ]
+        }
+      },
+      "DependsOn": [
+        "Stage"
+      ]
+    },
+    "PendingAlertMetric": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Condition": "HasCode",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "Logs"
+        },
+        "FilterPattern": "{ $.event = \"BetaAlertPending\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ForgeDITA/BetaIntake",
+            "MetricName": "PendingAlertFailures",
+            "MetricValue": "1",
+            "DefaultValue": 0
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Expose pending delivery failures without logging PII.",
+          "must": [
+            "Log reference IDs only."
+          ]
+        }
+      }
+    },
+    "PendingAlertAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Condition": "HasCode",
+      "Properties": {
+        "AlarmDescription": "Beta notification needs review. Inspect private outbox/pending and retry; duplicate alerts are possible after a receipt-write failure.",
+        "Namespace": "ForgeDITA/BetaIntake",
+        "MetricName": "PendingAlertFailures",
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching"
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Make failed owner notification observable.",
+          "must": [
+            "No automatic deletion of applications or pending notifications."
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ArtifactBucket": {
+      "Value": {
+        "Ref": "Artifacts"
+      },
+      "Description": "Private deployment packages; retain for rollback."
+    },
+    "ApiUrl": {
+      "Condition": "HasCode",
+      "Value": {
+        "Fn::Sub": "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/prod/beta-applications"
+      },
+      "Description": "Public application POST endpoint."
+    },
+    "FunctionName": {
+      "Condition": "HasCode",
+      "Value": {
+        "Ref": "Function"
+      },
+      "Description": "Isolated intake/notification worker."
+    }
+  }
+}
