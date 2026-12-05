@@ -1,6 +1,6 @@
 # ForgeDITA Blog Content Plan
 
-The repository includes 24 complete articles in `content/blog/`. Seven are published on the site and 17 are held as ready-to-review drafts.
+The repository includes 24 articles in `content/blog/`. Eight are published on the site and 16 are held as ready-to-review drafts.
 
 ## Published
 
@@ -11,6 +11,7 @@ The repository includes 24 complete articles in `content/blog/`. Seven are publi
 - Immutable Toolchain Bundles Make Publishing Reproducible
 - Seven Questions to Ask During a CCMS Demonstration
 - What a Serious CCMS Proof of Concept Should Test
+- How to Evaluate CCMS Publishing Reproducibility
 
 ## Draft series
 
