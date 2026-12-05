@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map Context Is Not Optional for Correct Key Resolution | ForgeDITA</title><meta name="description" content="Use one shared DITA topic and two maps to test whether each publication resolves the same key to the right target."><meta name="theme-color" content="#0B1020">
+<link rel="canonical" href="https://forgedita.com/blog/map-context-key-resolution.html"><meta property="og:title" content="Map Context Is Not Optional for Correct Key Resolution | ForgeDITA"><meta property="og:description" content="Use one shared DITA topic and two maps to test whether each publication resolves the same key to the right target."><meta property="og:type" content="article"><meta property="og:url" content="https://forgedita.com/blog/map-context-key-resolution.html"><meta property="article:published_time" content="2026-12-05"><meta property="article:author" content="Michael Aimino"><meta property="og:image" content="https://forgedita.com/assets/logoFull.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="ForgeDITA Blog" href="https://forgedita.com/rss.xml"><link rel="icon" href="../assets/favicon.png" type="image/png"><link rel="stylesheet" href="../styles.css"></head>
+<body><header class="site-header"><a class="brand" href="../index.html" aria-label="ForgeDITA home"><img class="brand-logo" src="../assets/logoHeader.png" alt="ForgeDITA"></a><nav aria-label="Main navigation"><a href="../index.html">Home</a><a href="../architecture.html">Architecture</a><a href="../conformance.html">Conformance</a><a href="../status.html">Status</a><a href="index.html">Blog</a><a href="../about.html">Founder</a><a class="nav-cta" href="mailto:hello@forgedita.com?subject=ForgeDITA%20Beta%20Request">Join Beta</a></nav></header><main id="top"><article>
+<header class="article-hero"><div class="article-shell"><p class="eyebrow">DITA</p><h1>Map Context Is Not Optional for Correct Key Resolution</h1><p class="article-deck">Use one shared DITA topic and two maps to test whether each publication resolves the same key to the right target.</p><p class="article-meta">By Michael Aimino <span aria-hidden="true">&middot;</span> <time datetime="2026-12-05">December 5, 2026</time></p></div></header>
+<div class="article-shell article-body">
+  <p class="article-lede">The same setup topic appears in two installation guides. In the standard guide, its Help link should open the customer support page. In the field guide, that same link should open the field service page. No one should have to maintain two copies of the setup topic just to change the destination. This is what DITA keys are for, and it is a useful test of how a CCMS handles map context.</p>
+  <section>
+    <h2>One topic, two maps</h2>
+    <p>Create three topics in the same directory: <code>setup.dita</code>, <code>standard-help.dita</code>, and <code>field-help.dita</code>. Give the two Help topics visibly different titles and body text, so you can tell which one opened. In the body of <code>setup.dita</code>, add the following paragraph:</p>
+    <pre><code>&lt;p&gt;For assistance, see
+  &lt;xref keyref="help"&gt;Help&lt;/xref&gt;.
+&lt;/p&gt;</code></pre>
+    <p>The <code>xref</code> has a <code>keyref</code> but no <code>href</code>. It asks for the resource named <code>help</code> without choosing a file. The <a href="https://dita-lang.org/1.3/dita/langref/base/xref">DITA 1.3 reference for <code>xref</code></a> describes how a key-based link can point to different topics under different top-level maps.</p>
+    <p>Create <code>standard.ditamap</code> in the same directory. It includes the shared setup topic and assigns <code>help</code> to the standard Help topic:</p>
+    <pre><code>&lt;map&gt;
+  &lt;title&gt;Standard Installation&lt;/title&gt;
+  &lt;topicref href="setup.dita"/&gt;
+  &lt;topicref keys="help"
+    href="standard-help.dita"/&gt;
+&lt;/map&gt;</code></pre>
+    <p>Create <code>field.ditamap</code>. It includes the same setup topic but binds <code>help</code> to a different file:</p>
+    <pre><code>&lt;map&gt;
+  &lt;title&gt;Field Installation&lt;/title&gt;
+  &lt;topicref href="setup.dita"/&gt;
+  &lt;topicref keys="help"
+    href="field-help.dita"/&gt;
+&lt;/map&gt;</code></pre>
+    <p>These maps use <code>topicref</code> for the keyed Help topics so each guide includes its destination as well as the link. No explicit <code>keyscope</code> is needed for this example: each map is processed separately as the root of its own publication.</p>
+  </section>
+  <section>
+    <h2>Check the target, not just the link text</h2>
+    <p>Select <code>standard.ditamap</code> as the root in the system you are evaluating. Inspect the <code>help</code> relationship for <code>setup.dita</code> in that context. The expected target is <code>standard-help.dita</code>. Then select <code>field.ditamap</code> and inspect the same reference. The expected target is <code>field-help.dita</code>. Do not edit <code>setup.dita</code> between checks. Record the root map, the shared topic's revision, and the target reported for each.</p>
+    <p>Publish each root map from the same pinned content revisions with the same toolchain and HTML profile. Open the setup page in each output and follow its Help link. Both labels say &ldquo;Help,&rdquo; so the label alone proves nothing. The standard guide must open the standard Help topic, and the field guide must open the field Help topic. Read the destination's title or body to confirm the result. Where the editor, validation view, or reference browser exposes a resolved target, compare it with the actual output. Record any surface that does not expose the target instead of assuming it agrees.</p>
+  </section>
+  <section>
+    <h2>Remove one binding to test the boundary</h2>
+    <p>In a disposable copy, remove <code>keys="help"</code> from the field map's Help topic reference but leave the topic reference itself in place. Keep the shared setup topic and the standard map unchanged. Recompute or refresh the field context as required, then run the checks again on the new revision set.</p>
+    <p>The field map now has no definition for <code>help</code>. Inspect how the system reports that absence and how the next field output handles the link. It must not silently reuse a cached field target or borrow the binding from the standard map. The standard map should still resolve its own link. Keep both observations: one tells you what happens when a definition is missing, and the other checks that a change in one map did not affect another.</p>
+  </section>
+  <section>
+    <h2>What this tells you about the CCMS</h2>
+    <p>A repository can store valid XML and still give an author a misleading answer about a link. The useful evidence is a target you can trace to a particular map and revision, plus an output that agrees. If your own publications rely on nested key scopes, filtering, or indirect reuse, test those configurations separately. This example deliberately has no competing definitions within a map.</p>
+    <p>ForgeDITA is in active beta. Its <a href="../conformance.html">public conformance information</a> points to evidence for specific map-context and key-resolution behaviors. Treat this example as an evaluation you can run, not as a claim that every editor workflow, specialization, or key precedence combination is covered. For the architectural background, see <a href="ccms-dependency-graph.html">The CCMS Dependency Graph</a>.</p>
+  </section>
+</div>
+</article><section class="section-shell related-section"><p class="eyebrow">Keep reading</p><h2>Related articles</h2><div class="feature-grid"><article><p class="card-kicker">Publishing</p><h3><a href="publishing-drift-architecture-problem.html">Publishing Drift Is an Architecture Problem</a></h3><p>Why DITA publishing environments drift, why procedural discipline cannot fully contain the problem, and how versioned toolchains restore control.</p></article><article><p class="card-kicker">Conformance</p><h3><a href="public-dita-conformance-statement.html">What a Public DITA Conformance Statement Should Contain</a></h3><p>A practical model for specific, testable, versioned DITA conformance claims that include limitations instead of hiding them.</p></article><article><p class="card-kicker">Portability</p><h3><a href="dita-content-portability.html">Why Your DITA Content May Not Be as Portable as You Think</a></h3><p>Native XML is necessary for portability, but catalogs, grammars, plugins, semantics, and publishing profiles also determine whether content can actually move.</p></article></div></section><section class="section-shell cta-section"><p class="eyebrow">Beta evaluation</p><h2>Bring us a difficult DITA problem.</h2><p>ForgeDITA is in active beta with teams and practitioners who care about native XML, reproducible publishing, explicit semantics, and maintainable operations.</p><a class="button primary" href="mailto:hello@forgedita.com?subject=ForgeDITA%20Beta%20Request">Request beta access</a></section></main><footer class="site-footer"><p>&copy; <span id="year"></span> ForgeDITA. Structured content, forged right.</p><p><a href="../blog/index.html">Blog</a> | <a href="https://github.com/aimmta/forgedita-public">Technical evidence</a> | <a href="mailto:hello@forgedita.com">hello@forgedita.com</a></p></footer><script>document.getElementById('year').textContent = new Date().getFullYear();</script><!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6b9d809347564b4481440b4e0f670913"}'></script><!-- End Cloudflare Web Analytics -->
+</body></html>

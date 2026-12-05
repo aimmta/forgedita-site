@@ -2,38 +2,65 @@
 title: "Map Context Is Not Optional for Correct Key Resolution"
 slug: "map-context-key-resolution"
 category: "DITA"
-status: "draft"
-description: "Why DITA key resolution belongs to a named map context and content state rather than a global lookup table."
+status: "published"
+published: "2026-12-05"
+description: "Use one shared DITA topic and two maps to test whether each publication resolves the same key to the right target."
 ---
 
 # Map Context Is Not Optional for Correct Key Resolution
 
-A key is not a global variable. Its effective definition depends on map context, scope, processing state, and sometimes filtering. Removing that context produces convenient but potentially incorrect answers.
+The same setup topic appears in two installation guides. In the standard guide, its Help link should open the customer support page. In the field guide, that same link should open the field service page. No one should have to maintain two copies of the setup topic just to change the destination. This is what DITA keys are for, and it is a useful test of how a CCMS handles map context.
 
-## The same name can mean different things
+## One topic, two maps
 
-Product variants and publication families can define one key differently without conflict because the maps establish separate contexts.
+Create three topics in the same directory: `setup.dita`, `standard-help.dita`, and `field-help.dita`. Give the two Help topics visibly different titles and body text, so you can tell which one opened. In the body of `setup.dita`, add the following paragraph:
 
-## Resolution belongs to a snapshot
+```xml
+<p>For assistance, see
+  <xref keyref="help">Help</xref>.
+</p>
+```
 
-A result should identify the map, relevant revisions, key definition, scope, and resolution status.
+The `xref` has a `keyref` but no `href`. It asks for the resource named `help` without choosing a file. The [DITA 1.3 reference for `xref`](https://dita-lang.org/1.3/dita/langref/base/xref) describes how a key-based link can point to different topics under different top-level maps.
 
-## Editors need the same answer as publishing
+Create `standard.ditamap` in the same directory. It includes the shared setup topic and assigns `help` to the standard Help topic:
 
-Local assistance becomes dangerous when it resolves against a different context than the server build.
+```xml
+<map>
+  <title>Standard Installation</title>
+  <topicref href="setup.dita"/>
+  <topicref keys="help"
+    href="standard-help.dita"/>
+</map>
+```
 
-## Context must remain inspectable
+Create `field.ditamap`. It includes the same setup topic but binds `help` to a different file:
 
-ForgeDITA persists context-aware results so a user can see what resolved, why it resolved, and which state produced the answer.
+```xml
+<map>
+  <title>Field Installation</title>
+  <topicref href="setup.dita"/>
+  <topicref keys="help"
+    href="field-help.dita"/>
+</map>
+```
 
-## What to verify
+These maps use `topicref` for the keyed Help topics so each guide includes its destination as well as the link. No explicit `keyscope` is needed for this example: each map is processed separately as the root of its own publication.
 
-Test the behavior with more than a base topic and one root map. Use specialized elements, alternate map contexts, scoped keys, direct and indirect reuse, controlled values, filtering, missing targets, and conflicting definitions. Inspect whether the editor, server validation, graph, search, and published output reach the same conclusion and whether the system can explain that conclusion.
+## Check the target, not just the link text
 
-## The operational consequence
+Select `standard.ditamap` as the root in the system you are evaluating. Inspect the `help` relationship for `setup.dita` in that context. The expected target is `standard-help.dita`. Then select `field.ditamap` and inspect the same reference. The expected target is `field-help.dita`. Do not edit `setup.dita` between checks. Record the root map, the shared topic's revision, and the target reported for each.
 
-DITA semantics are valuable because they let organizations manage complex content deliberately. When those semantics are only partly modeled, teams inherit plausible but inconsistent behavior. A strong CCMS makes the relevant context visible and keeps unsupported combinations outside its claim boundary until representative fixtures demonstrate them.
+Publish each root map from the same pinned content revisions with the same toolchain and HTML profile. Open the setup page in each output and follow its Help link. Both labels say “Help,” so the label alone proves nothing. The standard guide must open the standard Help topic, and the field guide must open the field Help topic. Read the destination's title or body to confirm the result. Where the editor, validation view, or reference browser exposes a resolved target, compare it with the actual output. Record any surface that does not expose the target instead of assuming it agrees.
 
-## The ForgeDITA position
+## Remove one binding to test the boundary
 
-ForgeDITA is being built around explicit contracts, native content, contextual DITA semantics, and evidence that can be inspected. Current beta limitations are published openly so evaluators can distinguish implemented behavior from the complete architectural target.
+In a disposable copy, remove `keys="help"` from the field map's Help topic reference but leave the topic reference itself in place. Keep the shared setup topic and the standard map unchanged. Recompute or refresh the field context as required, then run the checks again on the new revision set.
+
+The field map now has no definition for `help`. Inspect how the system reports that absence and how the next field output handles the link. It must not silently reuse a cached field target or borrow the binding from the standard map. The standard map should still resolve its own link. Keep both observations: one tells you what happens when a definition is missing, and the other checks that a change in one map did not affect another.
+
+## What this tells you about the CCMS
+
+A repository can store valid XML and still give an author a misleading answer about a link. The useful evidence is a target you can trace to a particular map and revision, plus an output that agrees. If your own publications rely on nested key scopes, filtering, or indirect reuse, test those configurations separately. This example deliberately has no competing definitions within a map.
+
+ForgeDITA is in active beta. Its [public conformance information](../../conformance.html) points to evidence for specific map-context and key-resolution behaviors. Treat this example as an evaluation you can run, not as a claim that every editor workflow, specialization, or key precedence combination is covered. For the architectural background, see [The CCMS Dependency Graph](../../blog/ccms-dependency-graph.html).
