@@ -24,7 +24,7 @@ Then open `http://localhost:8000`.
 
 ## Publishing an article
 
-Nine articles in `content/blog/` are published as HTML in `blog/`. The remaining 15 are complete drafts. To publish one:
+Ten articles in `content/blog/` are published as HTML in `blog/`. The remaining 14 are complete drafts. To publish one:
 
 1. Review its Markdown source and change `status: draft` to `status: published`.
 2. Add the publication date.

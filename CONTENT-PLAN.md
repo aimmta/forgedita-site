@@ -1,6 +1,6 @@
 # ForgeDITA Blog Content Plan
 
-The repository includes 24 articles in `content/blog/`. Nine are published on the site and 15 are held as ready-to-review drafts.
+The repository includes 24 articles in `content/blog/`. Ten are published on the site and 14 are held as ready-to-review drafts.
 
 ## Published
 
@@ -13,6 +13,7 @@ The repository includes 24 articles in `content/blog/`. Nine are published on th
 - What a Serious CCMS Proof of Concept Should Test
 - How to Evaluate CCMS Publishing Reproducibility
 - Map Context Is Not Optional for Correct Key Resolution
+- Conref Impact Analysis Before the Change
 
 ## Draft series
 

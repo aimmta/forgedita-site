@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conref Impact Analysis Before the Change | ForgeDITA</title><meta name="description" content="Trace a shared DITA paragraph through direct reuse, indirect reuse, and published baselines before editing it."><meta name="theme-color" content="#0B1020">
+<link rel="canonical" href="https://forgedita.com/blog/conref-impact-analysis.html"><meta property="og:title" content="Conref Impact Analysis Before the Change | ForgeDITA"><meta property="og:description" content="Trace a shared DITA paragraph through direct reuse, indirect reuse, and published baselines before editing it."><meta property="og:type" content="article"><meta property="og:url" content="https://forgedita.com/blog/conref-impact-analysis.html"><meta property="article:published_time" content="2026-12-07"><meta property="article:author" content="Michael Aimino"><meta property="og:image" content="https://forgedita.com/assets/logoFull.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="ForgeDITA Blog" href="https://forgedita.com/rss.xml"><link rel="icon" href="../assets/favicon.png" type="image/png"><link rel="stylesheet" href="../styles.css"></head>
+<body><header class="site-header"><a class="brand" href="../index.html" aria-label="ForgeDITA home"><img class="brand-logo" src="../assets/logoHeader.png" alt="ForgeDITA"></a><nav aria-label="Main navigation"><a href="../index.html">Home</a><a href="../architecture.html">Architecture</a><a href="../conformance.html">Conformance</a><a href="../status.html">Status</a><a href="index.html">Blog</a><a href="../about.html">Founder</a><a class="nav-cta" href="../beta.html">Join Beta</a></nav></header><main id="top"><article>
+<header class="article-hero"><div class="article-shell"><p class="eyebrow">DITA</p><h1>Conref Impact Analysis Before the Change</h1><p class="article-deck">Trace a shared DITA paragraph through direct reuse, indirect reuse, and published baselines before editing it.</p><p class="article-meta">By Michael Aimino <span aria-hidden="true">&middot;</span> <time datetime="2026-12-07">December 7, 2026</time></p></div></header>
+<div class="article-shell article-body">
+  <p class="article-lede">A product update changes a status light from green to blue. The color is described in one shared DITA paragraph. Changing one word is easy. The harder question is which publications will pick up that word, and which should stay as they are. Answer that before you change the source, not after someone finds the wrong instruction in a guide.</p>
+  <section>
+    <h2>Start with the fragment, not the file</h2>
+    <p>Suppose <code>reuse.dita</code> contains a topic with <code>id="reuse"</code> and this paragraph:</p>
+    <pre><code>&lt;p id="ready"&gt;
+  The status light turns green
+  when setup is complete.
+&lt;/p&gt;</code></pre>
+    <p>The installation guide includes <code>setup.dita</code>, which pulls that paragraph directly:</p>
+    <pre><code>&lt;p conref="reuse.dita#reuse/ready"/&gt;</code></pre>
+    <p>A <a href="https://dita-lang.org/1.3/dita/langref/attributes/theconrefattribute">DITA <code>conref</code></a> pulls content from another element. Here, <code>#reuse/ready</code> identifies the topic and paragraph. A list of references to <code>reuse.dita</code> is a useful starting point, but it can overstate the impact. A quick-start topic might reuse a different paragraph in the same file and never display the status-light instruction.</p>
+  </section>
+  <section>
+    <h2>Follow references through to publications</h2>
+    <p>Now suppose <code>check.dita</code> uses the same paragraph and gives the referencing element its own ID. The service guide does not include <code>check.dita</code> as a chapter. Instead, its <code>service.dita</code> topic pulls that element.</p>
+    <p>In <code>check.dita</code>, inside the topic whose ID is <code>check</code>:</p>
+    <pre><code>&lt;p id="status"
+   conref="reuse.dita#reuse/ready"/&gt;</code></pre>
+    <p>In <code>service.dita</code>, which the service guide includes:</p>
+    <pre><code>&lt;p conref="check.dita#check/status"/&gt;</code></pre>
+    <p>A direct search for <code>reuse.dita#reuse/ready</code> finds <code>setup.dita</code> and <code>check.dita</code>. It misses <code>service.dita</code>, which reaches the same wording through <code>check.dita</code>. Trace backward from the target fragment through each referring element, then find the root maps that include the affected topics. Record the chain for each publication so a reviewer can see why it is on the list.</p>
+    <p>If a reference uses <a href="https://dita-lang.org/1.3/dita/langref/attributes/theconkeyrefattribute">DITA <code>conkeyref</code></a> instead, check where its key points in each root map before counting it. A shared topic can pull different fragments in different guides. The <a href="map-context-key-resolution.html">two-map key-resolution example</a> shows why the map belongs in the evidence.</p>
+  </section>
+  <section>
+    <h2>Separate current work from what shipped</h2>
+    <p>An older release pinned to an immutable baseline still points to its original revisions. Editing the current paragraph does not rewrite an already delivered PDF, or change the content revisions retained in that baseline. If the old product still has a green light, its guide should keep saying green. For the upcoming release, verify that the revised fragment is included in the new baseline and that the right maps and profiles use it.</p>
+    <p>Record the affected root map, topic and element IDs, reference path, and revision or baseline for each finding. Also note any relevant filter or locale. A translation or a filtered publication is a separate check when its content, references, or processing inputs differ; do not infer its impact from the source-language result alone.</p>
+  </section>
+  <section>
+    <h2>Check your prediction against output</h2>
+    <p>Use a representative sample or a disposable copy. Publish the installation and service guides from the original baseline. Change only <code>green</code> to <code>blue</code> in the shared paragraph, check it in, and publish both from a new baseline with the same root maps and output settings. Inspect the setup and service topics in the output: both should show <code>blue</code> in the new builds. The quick-start paragraph that pulls a different element should stay unchanged. Compare those results with the impact list you made before the edit.</p>
+    <p>If the tool says it cannot resolve a reference or does not trace indirect reuse, record that as a gap rather than treating the affected set as complete. If you find a publication the list missed, the example has done its job: you now know which cases need manual review.</p>
+  </section>
+  <section>
+    <h2>What to verify in ForgeDITA</h2>
+    <p>ForgeDITA's <a href="../conformance.html">public conformance information</a> points to specific evidence for extracting DITA content-reference relationships. That is a starting point for evaluation, not a guarantee that every dependency chain, map context, filter, or translation will be reported by a particular view. Bring a real reuse case and compare what the system reports with the publications you can independently verify.</p>
+  </section>
+</div>
+</article><section class="section-shell related-section"><p class="eyebrow">Keep reading</p><h2>Related articles</h2><div class="feature-grid"><article><p class="card-kicker">DITA</p><h3><a href="map-context-key-resolution.html">Map Context Is Not Optional for Correct Key Resolution</a></h3><p>Use one shared DITA topic and two maps to test whether each publication resolves the same key to the right target.</p></article><article><p class="card-kicker">Conformance</p><h3><a href="public-dita-conformance-statement.html">What a Public DITA Conformance Statement Should Contain</a></h3><p>A practical model for specific, testable, versioned DITA conformance claims that include limitations instead of hiding them.</p></article><article><p class="card-kicker">Portability</p><h3><a href="dita-content-portability.html">Why Your DITA Content May Not Be as Portable as You Think</a></h3><p>Native XML is necessary for portability, but catalogs, grammars, plugins, semantics, and publishing profiles also determine whether content can actually move.</p></article></div></section><section class="section-shell cta-section"><p class="eyebrow">Beta evaluation</p><h2>Bring us a difficult DITA problem.</h2><p>ForgeDITA is in active beta with teams and practitioners who care about native XML, reproducible publishing, explicit semantics, and maintainable operations.</p><a class="button primary" href="../beta.html">Request beta access</a></section></main><footer class="site-footer"><p>&copy; <span id="year"></span> ForgeDITA. Structured content, forged right.</p><p><a href="../blog/index.html">Blog</a> | <a href="https://github.com/aimmta/forgedita-public">Technical evidence</a> | <a href="mailto:hello@forgedita.com">hello@forgedita.com</a></p></footer><script>document.getElementById('year').textContent = new Date().getFullYear();</script><!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6b9d809347564b4481440b4e0f670913"}'></script><!-- End Cloudflare Web Analytics -->
+</body></html>
